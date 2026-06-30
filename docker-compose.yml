@@ -1,0 +1,55 @@
+services:
+  # ---- MySQL Database ----
+  db:
+    image: mysql:8.0
+    container_name: sms-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: Farhan@11
+      MYSQL_DATABASE: college
+    ports:
+      - "3307:3306" # Exposed on 3307 to avoid conflicts with local MySQL
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./server/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql # Auto-init
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pFarhan@11" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ---- Express Backend ----
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: sms-server
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: db # Docker internal DNS — points to the 'db' service
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: Farhan@11
+      DB_NAME: college
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ---- React Frontend (Nginx) ----
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: sms-client
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+
+volumes:
+  db_data:
